@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { DEMO_PERIOD } from '../lib/ledger/fixtures';
+import { dollarsToCents } from '../lib/ledger/money';
 import { createLedgerSession, getLedgerSummary, listDemoTransactions } from '../lib/ledger/service';
 import { LEDGER_CATEGORIES, type DemoDraft, type LedgerCategory, type TransactionType } from '../lib/ledger/types';
 import { registerLedgerTools } from '../lib/webmcp/register';
@@ -56,7 +57,7 @@ export default function LedgerClient() {
 
   const createDraft = () => {
     try {
-      const amountCents = Math.round(Number(amount) * 100);
+      const amountCents = dollarsToCents(amount);
       const draft = ledgerSession.createDemoEntry({
         type: 'expense',
         amountCents,
