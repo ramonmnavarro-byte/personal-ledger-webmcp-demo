@@ -44,4 +44,32 @@ describe('Personal Ledger UI', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/state cleared/i);
     expect(within(screen.getByRole('table', { name: /demo transactions/i })).queryByText(/^draft$/i)).not.toBeInTheDocument();
   });
+
+  it('keeps a benign merchant and rounds 1.005 to $1.01', async () => {
+    const user = userEvent.setup();
+    render(<LedgerClient />);
+
+    await user.click(screen.getByRole('button', { name: /draft an entry/i }));
+    await user.type(screen.getByLabelText(/merchant/i), 'Compost Market');
+    await user.type(screen.getByLabelText(/amount/i), '1.005');
+    await user.click(screen.getByRole('button', { name: /save demo draft/i }));
+
+    expect(screen.getByRole('status')).toHaveTextContent(/draft created/i);
+    const table = screen.getByRole('table', { name: /demo transactions/i });
+    expect(within(table).getByText('Compost Market')).toBeInTheDocument();
+    expect(within(table).getByText('$1.01')).toBeInTheDocument();
+  });
+
+  it('reports a non-decimal draft amount', async () => {
+    const user = userEvent.setup();
+    render(<LedgerClient />);
+
+    await user.click(screen.getByRole('button', { name: /draft an entry/i }));
+    await user.type(screen.getByLabelText(/merchant/i), 'Juniper Home Supply');
+    await user.type(screen.getByLabelText(/amount/i), 'nope');
+    await user.click(screen.getByRole('button', { name: /save demo draft/i }));
+
+    expect(screen.getByRole('status')).toHaveTextContent(/amount/i);
+    expect(within(screen.getByRole('table', { name: /demo transactions/i })).queryByText(/^draft$/i)).not.toBeInTheDocument();
+  });
 });

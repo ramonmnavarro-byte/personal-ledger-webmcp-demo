@@ -19,7 +19,9 @@ const MAX_RESULT_LIMIT = 20;
 const DEFAULT_RESULT_LIMIT = 10;
 const MAX_AMOUNT_CENTS = 1_000_000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const EXTERNAL_PATTERN = /(?:https?:\/\/|www\.|@|mailto:|file:|post|publish|upload|send|email)/i;
+// Whole words only, so "post" does not reject "compost" or "outpost".
+const EXTERNAL_PATTERN =
+  /(?:https?:\/\/|www\.|@|mailto:|file:|\b(?:post(?:s|ed|ing)?|publish(?:es|ed|ing)?|upload(?:s|ed|ing)?|send(?:s|ing)?|sent|emails?|emailed|emailing)\b)/i;
 const ACCOUNT_LIKE_PATTERN = /\b\d{8,}\b/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
