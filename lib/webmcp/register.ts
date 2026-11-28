@@ -1,4 +1,5 @@
 import { createLedgerSession, getLedgerSummary, listDemoTransactions } from '../ledger/service';
+import { LEDGER_CATEGORIES } from '../ledger/types';
 
 export type WebMcpTool = {
   name: string;
@@ -18,7 +19,6 @@ export type ModelContextRegistry = {
   registerTool: (tool: WebMcpTool, options?: { signal?: AbortSignal }) => unknown;
 };
 
-const categoryEnum = ['Groceries', 'Dining', 'Transit', 'Home', 'Utilities', 'Wellbeing', 'Income'];
 const baseAnnotations = {
   openWorldHint: false,
   destructiveHint: false,
@@ -65,7 +65,7 @@ export function registerLedgerTools(modelContext: unknown) {
         properties: {
           from: { type: 'string', format: 'date', description: 'Optional start date, YYYY-MM-DD.' },
           to: { type: 'string', format: 'date', description: 'Optional end date, YYYY-MM-DD.' },
-          category: { type: 'string', enum: categoryEnum, description: 'Optional fictional category.' },
+          category: { type: 'string', enum: LEDGER_CATEGORIES, description: 'Optional fictional category.' },
           type: { type: 'string', enum: ['income', 'expense'], description: 'Optional transaction type.' },
           limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Maximum result count.' },
         },
@@ -88,7 +88,7 @@ export function registerLedgerTools(modelContext: unknown) {
         properties: {
           type: { type: 'string', enum: ['income', 'expense'], description: 'Fictional draft type.' },
           amountCents: { type: 'integer', minimum: 1, maximum: 1000000, description: 'Positive amount in cents.' },
-          category: { type: 'string', enum: categoryEnum, description: 'Fictional category.' },
+          category: { type: 'string', enum: LEDGER_CATEGORIES, description: 'Fictional category.' },
           merchant: { type: 'string', minLength: 2, maxLength: 60, description: 'Invented merchant only.' },
           date: { type: 'string', format: 'date', description: 'Draft date, YYYY-MM-DD.' },
           note: { type: 'string', maxLength: 120, description: 'Optional demo-safe note; no URLs or targets.' },
