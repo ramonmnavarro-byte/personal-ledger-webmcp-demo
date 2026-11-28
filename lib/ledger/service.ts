@@ -52,7 +52,7 @@ function assertType(value: unknown): asserts value is TransactionType {
   }
 }
 
-export const parseTransactionFilters = (input: unknown): TransactionFilters => {
+const parseTransactionFilters = (input: unknown): TransactionFilters => {
   if (!isRecord(input)) throw new Error('Filters must be an object');
   assertNoUnexpectedFields(input, ['from', 'to', 'category', 'type', 'limit']);
   if (input.from !== undefined) assertDate(input.from, 'from');
@@ -75,7 +75,7 @@ export const parseTransactionFilters = (input: unknown): TransactionFilters => {
   };
 };
 
-export const parseDemoEntry = (input: unknown): DemoEntryInput => {
+const parseDemoEntry = (input: unknown): DemoEntryInput => {
   if (!isRecord(input)) throw new Error('Demo entry must be an object');
   assertNoUnexpectedFields(input, ['type', 'amountCents', 'category', 'merchant', 'date', 'note']);
   assertType(input.type);
@@ -121,7 +121,7 @@ export const listDemoTransactions = (rawFilters: unknown = {}) => {
     fictional: true as const,
     resultCap: MAX_RESULT_LIMIT,
     count: items.length,
-    items: items.map((item) => ({ ...item })),
+    items,
   });
 };
 
