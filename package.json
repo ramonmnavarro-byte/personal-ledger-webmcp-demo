@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "bench": "tsx scripts/bench-ledger.ts",
     "eval": "tsx scripts/evaluate-webmcp.ts",
     "privacy:scan": "tsx scripts/privacy-scan.ts",
     "verify": "npm run lint && npm run typecheck && npm run test:coverage && npm run eval && npm run privacy:scan && npm run build && npm run build:vercel"

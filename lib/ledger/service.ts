@@ -30,12 +30,21 @@ const assertNoUnexpectedFields = (input: Record<string, unknown>, allowed: Reado
   if (unexpected) throw new Error(`Unexpected field: ${unexpected}`);
 };
 
+const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function isLeapYear(year: number) {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
 function assertDate(value: unknown, label: string): asserts value is string {
   if (typeof value !== 'string' || !DATE_PATTERN.test(value)) {
     throw new Error(`${label} must be an ISO date`);
   }
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== value) {
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const maxDay = month === 2 && isLeapYear(year) ? 29 : DAYS_IN_MONTH[month] ?? 0;
+  if (day < 1 || day > maxDay) {
     throw new Error(`${label} must be a real date`);
   }
 }
@@ -104,51 +113,85 @@ export const parseDemoEntry = (input: unknown): DemoEntryInput => {
   };
 };
 
-export const listDemoTransactions = (rawFilters: unknown = {}) => {
-  const filters = parseTransactionFilters(rawFilters);
-  const items: PostedLedgerTransaction[] = DEMO_TRANSACTIONS.filter((transaction) => {
-    if (filters.from && transaction.date < filters.from) return false;
-    if (filters.to && transaction.date > filters.to) return false;
-    if (filters.category && transaction.category !== filters.category) return false;
-    if (filters.type && transaction.type !== filters.type) return false;
-    return true;
-  })
-    .slice(0, filters.limit ?? DEFAULT_RESULT_LIMIT)
-    .map((item) => ({ ...item, status: 'posted' as const }));
+const POSTED_TRANSACTIONS: ReadonlyArray<PostedLedgerTransaction> = Object.freeze(
+  DEMO_TRANSACTIONS.map((item) => Object.freeze({ ...item, status: 'posted' as const })),
+);
 
-  return Object.freeze({
-    household: DEMO_HOUSEHOLD,
-    fictional: true as const,
-    resultCap: MAX_RESULT_LIMIT,
-    count: items.length,
-    items: items.map((item) => ({ ...item })),
+function computeLedgerSummary() {
+  let incomeCents = 0;
+  let expenseCents = 0;
+  const spentByCategory = new Map<LedgerCategory, number>();
+  for (const item of DEMO_TRANSACTIONS) {
+    switch (item.type) {
+      case 'income':
+        incomeCents += item.amountCents;
+        break;
+      case 'expense':
+        expenseCents += item.amountCents;
+        spentByCategory.set(item.category, (spentByCategory.get(item.category) ?? 0) + item.amountCents);
+        break;
+      default: {
+        const unexpected: never = item.type;
+        throw new Error(`Unexpected transaction type: ${String(unexpected)}`);
+      }
+    }
+  }
+  let totalBalanceCents = 0;
+  const balances = DEMO_ACCOUNTS.map((account) => {
+    totalBalanceCents += account.balanceCents;
+    return Object.freeze({ label: account.label, balanceCents: account.balanceCents });
   });
-};
-
-export const getLedgerSummary = () => {
-  const incomeCents = DEMO_TRANSACTIONS.filter((item) => item.type === 'income').reduce((total, item) => total + item.amountCents, 0);
-  const expenseCents = DEMO_TRANSACTIONS.filter((item) => item.type === 'expense').reduce((total, item) => total + item.amountCents, 0);
   const categoryTotals = DEMO_BUDGETS.map(({ category, budgetCents }) => {
-    const spentCents = DEMO_TRANSACTIONS.filter((item) => item.type === 'expense' && item.category === category).reduce((total, item) => total + item.amountCents, 0);
-    return { category, spentCents, budgetCents, remainingCents: budgetCents - spentCents };
+    const spentCents = spentByCategory.get(category) ?? 0;
+    return Object.freeze({
+      category,
+      spentCents,
+      budgetCents,
+      remainingCents: budgetCents - spentCents,
+    });
   });
   return Object.freeze({
     household: DEMO_HOUSEHOLD,
     fictional: true as const,
     currency: 'USD' as const,
     disclaimer: 'Fictional demonstration only; not financial advice.',
-    period: { ...DEMO_PERIOD },
-    balances: DEMO_ACCOUNTS.map((account) => ({ ...account })),
-    totalBalanceCents: DEMO_ACCOUNTS.reduce((total, account) => total + account.balanceCents, 0),
+    period: Object.freeze({ ...DEMO_PERIOD }),
+    balances: Object.freeze(balances),
+    totalBalanceCents,
     incomeCents,
     expenseCents,
     netCashFlowCents: incomeCents - expenseCents,
-    categoryTotals,
+    categoryTotals: Object.freeze(categoryTotals),
+  });
+}
+
+const LEDGER_SUMMARY = computeLedgerSummary();
+
+export const listDemoTransactions = (rawFilters: unknown = {}) => {
+  const filters = parseTransactionFilters(rawFilters);
+  const limit = filters.limit ?? DEFAULT_RESULT_LIMIT;
+  const items: PostedLedgerTransaction[] = [];
+  for (const transaction of POSTED_TRANSACTIONS) {
+    if (filters.from && transaction.date < filters.from) continue;
+    if (filters.to && transaction.date > filters.to) continue;
+    if (filters.category && transaction.category !== filters.category) continue;
+    if (filters.type && transaction.type !== filters.type) continue;
+    items.push(transaction);
+    if (items.length === limit) break;
+  }
+  return Object.freeze({
+    household: DEMO_HOUSEHOLD,
+    fictional: true as const,
+    resultCap: MAX_RESULT_LIMIT,
+    count: items.length,
+    items: Object.freeze(items),
   });
 };
 
+export const getLedgerSummary = () => LEDGER_SUMMARY;
+
 export const createLedgerSession = () => {
-  let drafts: ReadonlyArray<DemoDraft> = Object.freeze([]);
+  const drafts: DemoDraft[] = [];
   let sequence = 0;
   return Object.freeze({
     createDemoEntry(rawInput: unknown): DemoDraft {
@@ -161,14 +204,14 @@ export const createLedgerSession = () => {
         status: 'draft',
         fictional: true,
       });
-      drafts = Object.freeze([...drafts, draft]);
+      drafts.push(draft);
       return { ...draft };
     },
     listDrafts(): ReadonlyArray<DemoDraft> {
       return drafts.map((draft) => ({ ...draft }));
     },
     reset(): void {
-      drafts = Object.freeze([]);
+      drafts.length = 0;
       sequence = 0;
     },
   });
